@@ -99,3 +99,45 @@ def test_nonogram_empty_runs_all_zero():
     outs = line_placements(7, [])
     assert outs == [[0] * 7]
 
+
+@given(
+    st.integers(min_value=1, max_value=10),
+    st.lists(st.integers(min_value=1, max_value=5), max_size=4),
+)
+@settings(deadline=None)
+def test_nonogram_line_placements_ones_sum(length: int, runs: List[int]):
+    if runs:
+        min_len = sum(runs) + (len(runs) - 1)
+        if min_len > length:
+            return
+    outs = line_placements(length, runs)
+    for line in outs:
+        assert sum(line) == sum(runs)
+
+
+@given(st.integers(min_value=0, max_value=81))
+@settings(deadline=None)
+def test_sudoku_solution_is_valid(mask_count: int):
+    grid = [row[:] for row in SOLVED]
+    cells = [(r, c) for r in range(9) for c in range(9)]
+    random.shuffle(cells)
+    for r, c in cells[:mask_count]:
+        grid[r][c] = 0
+    sols = list(solve_sudoku(grid))
+    assert sols
+    sol = sols[0]
+    # rows valid
+    for r in range(9):
+        assert sorted(sol[r]) == list(range(1, 10))
+    # cols valid
+    for c in range(9):
+        assert sorted(sol[r][c] for r in range(9)) == list(range(1, 10))
+    # boxes valid
+    for br in range(3):
+        for bc in range(3):
+            block = [
+                sol[r][c]
+                for r in range(br * 3, br * 3 + 3)
+                for c in range(bc * 3, bc * 3 + 3)
+            ]
+            assert sorted(block) == list(range(1, 10))
