@@ -16,6 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.2",
+    "pytest-cov>=5.0",
     "mypy>=1.11",
     "ruff>=0.6",
     "pre-commit>=3.8",
@@ -56,4 +57,3 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 no_implicit_reexport = true
 show_error_codes = true
-
