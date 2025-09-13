@@ -5,6 +5,7 @@ from typing import Generator, Iterable, List, Sequence, Tuple
 
 from solverx.core.exact_cover import build_dlx_from_binary_rows
 from solverx.core.dlx import DLX
+from solverx.strategies.heuristics import select_mrv
 
 
 Cell = Tuple[int, int]  # (r, c)
@@ -107,7 +108,7 @@ def solve_nonogram(rows: Sequence[Sequence[int]], cols: Sequence[Sequence[int]])
     R = len(rows)
     C = len(cols)
     dlx, _ = build_nonogram_dlx(rows, cols)
-    for sol in dlx.search():
+    for sol in dlx.search(heuristic=select_mrv):
         # reconstruct using the chosen row and column placements
         # approach: track cell coverage counts; a valid exact cover should imply consistency
         grid = [[0 for _ in range(C)] for _ in range(R)]
@@ -139,4 +140,3 @@ def solve_nonogram(rows: Sequence[Sequence[int]], cols: Sequence[Sequence[int]])
                             grid[r][c] = 1
                 ridx += 1
         yield grid
-

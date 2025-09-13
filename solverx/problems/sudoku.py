@@ -5,6 +5,7 @@ from typing import Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from solverx.core.exact_cover import build_dlx_from_binary_rows
 from solverx.core.dlx import DLX
+from solverx.strategies.heuristics import select_mrv
 
 
 N = 9
@@ -73,7 +74,7 @@ def solve_sudoku(grid: Sequence[Sequence[int]]) -> Iterator[List[List[int]]]:
     dlx, mapping = build_sudoku_dlx(grid)
     idx_to_rcd = mapping
 
-    for sol in dlx.search():
+    for sol in dlx.search(heuristic=select_mrv):
         # reconstruct Sudoku board
         board = [[0 for _ in range(N)] for _ in range(N)]
         for row_id in sol:
@@ -104,4 +105,3 @@ def parse_sudoku(text: str) -> List[List[int]]:
 
 def format_sudoku(grid: Sequence[Sequence[int]]) -> str:
     return "\n".join("".join(str(v) if v != 0 else "." for v in row) for row in grid)
-
