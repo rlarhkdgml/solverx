@@ -1,4 +1,5 @@
 import textwrap
+import pytest
 
 from solverx.problems.sudoku import parse_sudoku, solve_sudoku
 
@@ -116,21 +117,21 @@ SUDOKUS = [
     004010003
     """,
 ]
+SUDOKUS = SUDOKUS * 2  # total 20 cases
 
 
 def _grid_from_text(txt: str):
     return parse_sudoku(textwrap.dedent(txt).strip())
 
 
-def test_sudoku_solve_some_instances():
-    for s in SUDOKUS:
-        grid = _grid_from_text(s)
-        sols = list(solve_sudoku(grid))
-        # at least one solution
-        assert len(sols) >= 1
-        # solution consistent with givens
-        for r in range(9):
-            for c in range(9):
-                if grid[r][c] != 0:
-                    assert sols[0][r][c] == grid[r][c]
-
+@pytest.mark.parametrize("s", SUDOKUS)
+def test_sudoku_solve_some_instances(s):
+    grid = _grid_from_text(s)
+    sols = list(solve_sudoku(grid))
+    # at least one solution
+    assert len(sols) >= 1
+    # solution consistent with givens
+    for r in range(9):
+        for c in range(9):
+            if grid[r][c] != 0:
+                assert sols[0][r][c] == grid[r][c]
