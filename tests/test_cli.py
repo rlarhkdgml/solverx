@@ -36,4 +36,3 @@ def test_cli_nonogram_one_solution(tmp_path: Path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "solutions:" in out
-

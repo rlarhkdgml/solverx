@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ruff auto-fix, including unsafe fixes, then format
+ruff check . --fix --unsafe-fixes
+ruff format .

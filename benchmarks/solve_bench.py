@@ -7,15 +7,14 @@ import random
 import statistics
 import subprocess
 import time
-from datetime import datetime, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import List, Sequence, Tuple
 
-from solverx.problems.sudoku import parse_sudoku, solve_sudoku
 from solverx.problems.nonogram import solve_nonogram
+from solverx.problems.sudoku import parse_sudoku, solve_sudoku
 
-
-SUDOKU_PUZZLES: List[str] = [
+SUDOKU_PUZZLES: list[str] = [
     # 5 unique Sudoku puzzles → repeat x10 = 50 cases (deterministic order)
     "530070000\n600195000\n098000060\n800060003\n400803001\n700020006\n060000280\n000419005\n000080079",
     "005300000\n800000020\n070010500\n400005300\n010070006\n003200080\n060500009\n004000030\n000009700",
@@ -25,7 +24,7 @@ SUDOKU_PUZZLES: List[str] = [
 ] * 10
 
 # Two deterministic Nonogram datasets (10x10 patterns) similar to tests
-NONOGRAM_CASES: List[Tuple[Sequence[Sequence[int]], Sequence[Sequence[int]]]] = [
+NONOGRAM_CASES: list[tuple[Sequence[Sequence[int]], Sequence[Sequence[int]]]] = [
     (
         [[3], [1, 1], [3], [1, 1], [3], [1, 1], [3], [1, 1], [3], [1, 1]],
         [[5], [], [5], [], [5], [], [5], [], [5], []],
@@ -37,7 +36,7 @@ NONOGRAM_CASES: List[Tuple[Sequence[Sequence[int]], Sequence[Sequence[int]]]] = 
 ]
 
 
-def _p95(values: List[float]) -> float:
+def _p95(values: list[float]) -> float:
     if not values:
         return 0.0
     xs = sorted(values)
@@ -51,18 +50,21 @@ def _git_sha() -> str:
     if env_sha:
         return env_sha[:12]
     try:
-        out = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], stderr=subprocess.DEVNULL)
+        out = subprocess.check_output(  # noqa: S603
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            stderr=subprocess.DEVNULL,
+        )
         return out.decode().strip()
     except Exception:
         return "unknown"
 
 
 def _now_ts() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def run_sudoku_bench() -> dict:
-    times: List[float] = []
+def run_sudoku_bench() -> dict[str, object]:
+    times: list[float] = []
     solved_total = 0
     for s in SUDOKU_PUZZLES:
         grid = parse_sudoku(s)
@@ -80,8 +82,8 @@ def run_sudoku_bench() -> dict:
     }
 
 
-def run_nonogram_bench() -> dict:
-    times: List[float] = []
+def run_nonogram_bench() -> dict[str, object]:
+    times: list[float] = []
     solved_total = 0
     for rows, cols in NONOGRAM_CASES:
         t0 = time.perf_counter()
@@ -108,7 +110,7 @@ def main() -> None:
     results_dir = Path(__file__).resolve().parent / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
 
-    date_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
+    date_tag = datetime.now(UTC).strftime("%Y%m%d")
     out_path = results_dir / f"bench-{date_tag}.jsonl"
     tmp_path = results_dir / f".bench-{date_tag}.jsonl.tmp"
 

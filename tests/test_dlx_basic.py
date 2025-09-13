@@ -33,4 +33,3 @@ def test_cover_uncover_invariant_sizes():
     dlx.uncover(c)
     after = [col.size for col in dlx.columns]
     assert before == after
-

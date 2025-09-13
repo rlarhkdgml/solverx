@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Delegate to legacy bootstrap.sh for compatibility
+bash "$(dirname "$0")/bootstrap.sh"

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import random
 import textwrap
-from typing import List
 
 import hypothesis.strategies as st
 from hypothesis import given, settings
@@ -10,7 +9,6 @@ from hypothesis import given, settings
 from solverx.core.exact_cover import build_dlx_from_binary_rows
 from solverx.problems.nonogram import line_placements
 from solverx.problems.sudoku import format_sudoku, parse_sudoku, solve_sudoku
-
 
 SOLVED = parse_sudoku(
     textwrap.dedent(
@@ -47,9 +45,15 @@ def test_sudoku_partial_givens_consistency(mask_count: int):
                 assert sol[r][c] == grid[r][c]
 
 
-@given(st.lists(st.lists(st.integers(min_value=0, max_value=9), min_size=9, max_size=9), min_size=9, max_size=9))
+@given(
+    st.lists(
+        st.lists(st.integers(min_value=0, max_value=9), min_size=9, max_size=9),
+        min_size=9,
+        max_size=9,
+    )
+)
 @settings(max_examples=50, deadline=None)
-def test_sudoku_parse_format_roundtrip(grid: List[List[int]]):
+def test_sudoku_parse_format_roundtrip(grid: list[list[int]]):
     # sanitize to Sudoku chars
     s = "\n".join("".join(str(v % 10) for v in row) for row in grid)
     parsed = parse_sudoku(s)
@@ -63,7 +67,7 @@ def test_sudoku_parse_format_roundtrip(grid: List[List[int]]):
     st.lists(st.integers(min_value=1, max_value=5), max_size=4),
 )
 @settings(deadline=None)
-def test_nonogram_line_placements_valid(length: int, runs: List[int]):
+def test_nonogram_line_placements_valid(length: int, runs: list[int]):
     # discard impossible runs that cannot fit
     if runs:
         min_len = sum(runs) + (len(runs) - 1)
@@ -105,7 +109,7 @@ def test_nonogram_empty_runs_all_zero():
     st.lists(st.integers(min_value=1, max_value=5), max_size=4),
 )
 @settings(deadline=None)
-def test_nonogram_line_placements_ones_sum(length: int, runs: List[int]):
+def test_nonogram_line_placements_ones_sum(length: int, runs: list[int]):
     if runs:
         min_len = sum(runs) + (len(runs) - 1)
         if min_len > length:
@@ -136,8 +140,6 @@ def test_sudoku_solution_is_valid(mask_count: int):
     for br in range(3):
         for bc in range(3):
             block = [
-                sol[r][c]
-                for r in range(br * 3, br * 3 + 3)
-                for c in range(bc * 3, bc * 3 + 3)
+                sol[r][c] for r in range(br * 3, br * 3 + 3) for c in range(bc * 3, bc * 3 + 3)
             ]
             assert sorted(block) == list(range(1, 10))

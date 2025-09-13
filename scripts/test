@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Delegate to legacy test.sh for compatibility
+bash "$(dirname "$0")/test.sh"

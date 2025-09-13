@@ -12,4 +12,3 @@ def test_exact_cover_api_counts():
     sols = list(exact_cover_solutions(names, rows))
     assert len(sols) == 2
     assert [sorted(s) for s in sols] == [[0, 1], [2, 3]]
-

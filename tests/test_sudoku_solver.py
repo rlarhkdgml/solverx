@@ -1,8 +1,8 @@
 import textwrap
+
 import pytest
 
 from solverx.problems.sudoku import parse_sudoku, solve_sudoku
-
 
 SUDOKUS = [
     # 10 sample puzzles (easy to medium)
@@ -127,11 +127,15 @@ def _grid_from_text(txt: str):
 @pytest.mark.parametrize("s", SUDOKUS)
 def test_sudoku_solve_some_instances(s):
     grid = _grid_from_text(s)
-    sols = list(solve_sudoku(grid))
-    # at least one solution
+    # Only take the first solution to avoid exhausting the generator
+    # on huge-solution cases (e.g., empty grid).
+    import itertools
+
+    sols = list(itertools.islice(solve_sudoku(grid), 1))
     assert len(sols) >= 1
+    sol = sols[0]
     # solution consistent with givens
     for r in range(9):
         for c in range(9):
             if grid[r][c] != 0:
-                assert sols[0][r][c] == grid[r][c]
+                assert sol[r][c] == grid[r][c]

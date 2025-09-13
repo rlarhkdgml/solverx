@@ -25,4 +25,3 @@ Project layout
 
 License
 - MIT (add a LICENSE file if needed)
-

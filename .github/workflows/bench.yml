@@ -1,0 +1,24 @@
+name: Bench
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Bootstrap
+        run: bash scripts/bootstrap
+      - name: Run benchmark
+        run: |
+          mkdir -p benchmarks/results
+          python benchmarks/solve_bench.py | tee benchmarks/results/bench-${{ github.sha }}.txt
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: benchmarks/results/*

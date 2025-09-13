@@ -34,14 +34,22 @@ filterwarnings = [
 ]
 
 [tool.ruff]
-line-length = 100
+# v0.4+ syntax
 target-version = "py311"
+line-length = 100
 
 [tool.ruff.lint]
-select = [
-  "E","F","W","I","B","UP","N","S","C4","SIM","PL",
-]
-ignore = ["E501"]
+select = ["E","F","I","UP","B","S","PL","N"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**.py" = ["S101", "PLR2004"]      # 테스트의 assert/매직넘버 허용
+"benchmarks/**.py" = ["S607", "S603"]            # bench의 subprocess 경고/command 경고 무시
+"solverx/core/dlx.py" = ["S101"]         # DLX 불변식 assert 허용
+"solverx/problems/nonogram.py" = ["PLR0913"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["solverx"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -57,3 +65,5 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 no_implicit_reexport = true
 show_error_codes = true
+files = ["solverx"]
+exclude = ["^tests/"]

@@ -1,17 +1,19 @@
+# ruff: noqa: S101
 from __future__ import annotations
 
+import time
+from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass
-from typing import Callable, Generator, Iterable, List, Optional
 
 
 @dataclass
 class Column:
     name: str
     size: int = 0
-    left: "Column" | None = None
-    right: "Column" | None = None
-    up: "Node" | None = None
-    down: "Node" | None = None
+    left: Column | None = None
+    right: Column | None = None
+    up: Node | Column | None = None
+    down: Node | Column | None = None
 
     def __post_init__(self) -> None:
         # self-links until wired
@@ -20,19 +22,22 @@ class Column:
         if self.right is None:
             self.right = self
         if self.up is None:
-            self.up = self  # type: ignore[assignment]
+            self.up = self
         if self.down is None:
-            self.down = self  # type: ignore[assignment]
+            self.down = self
 
 
 @dataclass
 class Node:
     column: Column
-    up: "Node" | Column
-    down: "Node" | Column
-    left: "Node"
-    right: "Node"
+    up: Node | Column
+    down: Node | Column
+    left: Node | None
+    right: Node | None
     row_id: int
+
+
+Selector = Callable[[Iterable["Column"]], "Column"]
 
 
 class DLX:
@@ -42,9 +47,9 @@ class DLX:
     Use `append_row` to add a row that covers a subset of columns.
     """
 
-    def __init__(self, column_names: List[str]) -> None:
+    def __init__(self, column_names: list[str]) -> None:
         self.header = Column(name="HEADER")
-        self.columns: List[Column] = []
+        self.columns: list[Column] = []
         prev: Column = self.header
         for name in column_names:
             c = Column(name=name)
@@ -54,29 +59,29 @@ class DLX:
             prev.right = c
             self.header.left = c
             # link vertically to itself
-            c.up = c.down = c  # type: ignore[assignment]
+            c.up = c.down = c
             self.columns.append(c)
             prev = c
-        self.solution: List[Node] = []
+        self.solution: list[Node] = []
 
     def append_row(self, row_id: int, columns: Iterable[int]) -> None:
-        first: Optional[Node] = None
-        prev: Optional[Node] = None
+        first: Node | None = None
+        prev: Node | None = None
         for col_idx in columns:
             col = self.columns[col_idx]
             # create node
             node = Node(
                 column=col,
                 up=col.up or col,
-                down=col,  # type: ignore[assignment]
-                left=None,  # type: ignore[arg-type]
-                right=None,  # type: ignore[arg-type]
+                down=col,
+                left=None,
+                right=None,
                 row_id=row_id,
             )
             # vertical link
             assert node.up is not None
-            node.up.down = node  # type: ignore[assignment]
-            col.up = node  # type: ignore[assignment]
+            node.up.down = node
+            col.up = node
             col.size += 1
             # horizontal link
             if first is None:
@@ -104,11 +109,10 @@ class DLX:
             while j is not i:
                 # unlink vertically
                 assert isinstance(j, Node)
-                up = j.up
-                down = j.down
-                assert up is not None and down is not None
-                up.down = down  # type: ignore[assignment]
-                down.up = up  # type: ignore[assignment]
+                up: Node | Column = j.up
+                down: Node | Column = j.down
+                up.down = down
+                down.up = up
                 j.column.size -= 1
                 j = j.right
             i = i.down
@@ -120,11 +124,10 @@ class DLX:
             j = i.left
             while j is not i:
                 assert isinstance(j, Node)
-                up = j.up
-                down = j.down
-                assert up is not None and down is not None
-                up.down = j  # type: ignore[assignment]
-                down.up = j  # type: ignore[assignment]
+                up: Node | Column = j.up
+                down: Node | Column = j.down
+                up.down = j
+                down.up = j
                 j.column.size += 1
                 j = j.left
             i = i.up
@@ -133,9 +136,9 @@ class DLX:
         c.right.left = c
         c.left.right = c
 
-    def choose_column(self, heuristic: Optional[Callable[[Iterable[Column]], Column]] = None) -> Column:
+    def choose_column(self, heuristic: Selector | None = None) -> Column:
         # iterate active columns from header.right cycle
-        cols: List[Column] = []
+        cols: list[Column] = []
         c = self.header.right
         while isinstance(c, Column) and c is not self.header:
             cols.append(c)
@@ -149,9 +152,22 @@ class DLX:
 
     def search(
         self,
-        heuristic: Optional[Callable[[Iterable[Column]], Column]] = None,
-    ) -> Generator[List[int], None, None]:
+        heuristic: Callable[[Iterable[Column]], Column] | None = None,
+        *,
+        limit_nodes: int | None = None,
+        timeout: float | None = None,
+        _counter: list[int] | None = None,
+        _t0: float | None = None,
+    ) -> Generator[list[int], None, None]:
         # yield lists of row_ids forming an exact cover
+        if _counter is None:
+            _counter = [0]
+        if _t0 is None:
+            _t0 = time.perf_counter()
+        if timeout is not None and (time.perf_counter() - _t0) >= timeout:
+            return
+        if limit_nodes is not None and _counter[0] >= limit_nodes:
+            return
         if self.header.right is self.header:
             # solved
             yield [n.row_id for n in self.solution]
@@ -163,13 +179,25 @@ class DLX:
         self.cover(c)
         r = c.down
         while isinstance(r, Node) and r is not c:  # type: ignore[comparison-overlap]
+            # budget/time checks
+            if timeout is not None and (time.perf_counter() - _t0) >= timeout:
+                break
+            if limit_nodes is not None and _counter[0] >= limit_nodes:
+                break
             self.solution.append(r)
+            _counter[0] += 1
             j = r.right
             while j is not r:
                 assert isinstance(j, Node)
                 self.cover(j.column)
                 j = j.right
-            yield from self.search(heuristic)
+            yield from self.search(
+                heuristic,
+                limit_nodes=limit_nodes,
+                timeout=timeout,
+                _counter=_counter,
+                _t0=_t0,
+            )
             # backtrack
             self.solution.pop()
             j = r.left
@@ -179,4 +207,3 @@ class DLX:
                 j = j.left
             r = r.down
         self.uncover(c)
-

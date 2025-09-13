@@ -11,7 +11,7 @@ def test_line_placements_basic():
 
 
 def test_nonogram_10x10_examples_two():
-    # Simple 10x10 patterns with unique solutions
+    # Two intentionally UNSAT 10x10 patterns (should yield zero solutions)
     rows = [
         [3],
         [1, 1],
@@ -37,11 +37,10 @@ def test_nonogram_10x10_examples_two():
         [],
     ]
     sols = list(solve_nonogram(rows, cols))
-    assert len(sols) >= 1
+    assert len(sols) == 0
 
     rows2 = [[2], [2], [2], [2], [2], [2], [2], [2], [2], [2]]
     cols2 = [[10]]
     cols2.extend([[] for _ in range(9)])
     sols2 = list(solve_nonogram(rows2, cols2))
-    assert len(sols2) >= 1
-
+    assert len(sols2) == 0

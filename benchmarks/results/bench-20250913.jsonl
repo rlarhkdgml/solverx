@@ -1,2 +1,0 @@
-{"dataset": "sudoku", "cases": 50, "mean_ms": 5.94, "p95_ms": 15.278, "solved": 50, "timestamp": "2025-09-13T13:30:40Z", "git_sha": "de3c650633d2"}
-{"dataset": "nonogram", "cases": 2, "mean_ms": 0.631, "p95_ms": 0.912, "solved": 0, "timestamp": "2025-09-13T13:30:40Z", "git_sha": "de3c650633d2"}

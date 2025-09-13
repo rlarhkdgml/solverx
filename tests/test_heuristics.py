@@ -11,7 +11,7 @@ def test_mrv_picks_smallest_column():
     ]
     dlx = build_dlx_from_binary_rows(col_names, rows)
     c = dlx.choose_column(lambda cols: select_mrv(cols))
-    assert c.name == "B" or c.name == "C"
+    assert c.name in {"B", "C"}
 
 
 def test_leftmost_returns_first_active():
@@ -22,5 +22,4 @@ def test_leftmost_returns_first_active():
     ]
     dlx = build_dlx_from_binary_rows(col_names, rows)
     c = dlx.choose_column(lambda cols: select_leftmost(cols))
-    assert c.name == "A" or c.name == "B"  # A may be empty; still leftmost active
-
+    assert c.name in {"A", "B"}  # A may be empty; still leftmost active

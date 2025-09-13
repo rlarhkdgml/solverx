@@ -1,100 +1,83 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Generator, Iterable, List, Sequence, Tuple
+import random
+import time
+from collections.abc import Generator, Sequence
+from functools import cache
 
-from solverx.core.exact_cover import build_dlx_from_binary_rows
 from solverx.core.dlx import DLX
-from solverx.strategies.heuristics import select_mrv
+from solverx.core.exact_cover import build_dlx_from_binary_rows
+
+Cell = tuple[int, int]  # (r, c)
 
 
-Cell = Tuple[int, int]  # (r, c)
-
-
-def line_placements(length: int, runs: Sequence[int]) -> List[List[int]]:
-    """Generate all 0/1 line placements of given length matching run lengths.
-
-    Returns list of lines where 1 indicates filled cell.
+def line_placements(length: int, runs: Sequence[int]) -> list[list[int]]:
     """
-    if not runs:
-        return [[0] * length]
+    모든 합법적 0/1 라인 배치를 생성한다.
+    - 각 run은 연속된 1들의 블록
+    - 인접 run 사이에는 최소 1개의 0 (>=1)
+    - 시작/끝의 0은 임의 길이 허용
+    """
 
-    res: List[List[int]] = []
+    @cache
+    def rec(rem: int, spec: tuple[int, ...]) -> tuple[tuple[int, ...], ...]:
+        if not spec:
+            return (tuple([0] * rem),)
+        first, *rest = spec
+        rest_t = tuple(rest)
+        # 남은 run들이 차지할 최소 길이(1들 + run 사이 최소 0들)
+        min_rem = (sum(rest_t) + max(0, len(rest_t) - 1)) if rest_t else 0
+        sep_len = 1 if rest_t else 0  # 현재 run 뒤에 들어갈 최소 구분 0
+        max_start = rem - (first + sep_len + min_rem)
+        out: list[tuple[int, ...]] = []
+        for s in range(0, max_start + 1):
+            left = (0,) * s
+            ones = (1,) * first
+            sep = (0,) * sep_len
+            for tail in rec(rem - (s + first + sep_len), rest_t):
+                out.append(left + ones + sep + tail)
+        return tuple(out)
 
-    def rec(idx: int, start: int, line: List[int]) -> None:
-        if idx == len(runs):
-            # fill trailing zeros
-            if len(line) < length:
-                line.extend([0] * (length - len(line)))
-            if len(line) == length:
-                res.append(line.copy())
-            return
-        run = runs[idx]
-        # place current run starting at positions start..(length - remaining)
-        remaining_min = sum(runs[idx:]) + (len(runs) - idx - 1)  # spaces between runs
-        for s in range(start, length - remaining_min + 1):
-            # add zeros up to s
-            while len(line) < s:
-                line.append(0)
-            # add run ones
-            line.extend([1] * run)
-            # add spacer zero if not last run
-            if idx < len(runs) - 1:
-                if len(line) < length:
-                    line.append(0)
-            rec(idx + 1, len(line), line)
-            # backtrack
-            # remove added elements
-            del line[s:]
-
-    rec(0, 0, [])
-    return res
+    return [list(t) for t in rec(length, tuple(runs))]
 
 
-def build_nonogram_dlx(rows: Sequence[Sequence[int]], cols: Sequence[Sequence[int]]) -> Tuple[DLX, List[Tuple[str, int, int]]]:
-    R = len(rows)
-    C = len(cols)
-    # Columns: one per cell (filled constraint), plus one per row-placement, one per col-placement
-    col_names: List[str] = []
-    for r in range(R):
-        for c in range(C):
-            col_names.append(f"X({r},{c})")  # cell filled coverage
-    row_place_cols = []
-    for r in range(R):
-        name = f"RPL({r})"
+# Legacy DLX builder (kept for API completeness; not used by solver below)
+
+
+def build_nonogram_dlx(
+    rows: Sequence[Sequence[int]],
+    cols: Sequence[Sequence[int]],
+) -> tuple[DLX, list[tuple[str, int, int]]]:
+    r_count = len(rows)
+    c_count = len(cols)
+    col_names: list[str] = []
+    for r in range(r_count):
+        for c in range(c_count):
+            col_names.append(f"X({r},{c})")
+    row_place_cols: list[int] = []
+    for r in range(r_count):
         row_place_cols.append(len(col_names))
-        col_names.append(name)
-    col_place_cols = []
-    for c in range(C):
-        name = f"CPL({c})"
+        col_names.append(f"RPL({r})")
+    col_place_cols: list[int] = []
+    for c in range(c_count):
         col_place_cols.append(len(col_names))
-        col_names.append(name)
+        col_names.append(f"CPL({c})")
 
-    rows_data: List[Tuple[int, List[int]]] = []
-    mapping: List[Tuple[str, int, int]] = []  # (kind, index, variant)
+    rows_data: list[tuple[int, list[int]]] = []
+    mapping: list[tuple[str, int, int]] = []
     row_id = 0
 
-    # Row placements
     for r, runs in enumerate(rows):
-        for vidx, line in enumerate(line_placements(C, runs)):
-            cols_idx: List[int] = []
-            # cover cells that are 1, and the row-placement column once
-            for c, val in enumerate(line):
-                if val == 1:
-                    cols_idx.append(r * C + c)
+        for vidx, line in enumerate(line_placements(c_count, runs)):
+            cols_idx: list[int] = [r * c_count + c for c, v in enumerate(line) if v == 1]
             cols_idx.append(row_place_cols[r])
             rows_data.append((row_id, cols_idx))
             mapping.append(("R", r, vidx))
             row_id += 1
 
-    # Column placements
     for c, runs in enumerate(cols):
-        for vidx, line in enumerate(line_placements(R, runs)):
-            cols_idx2: List[int] = []
-            # cover cells that are 1, and the column-placement column once
-            for r, val in enumerate(line):
-                if val == 1:
-                    cols_idx2.append(r * C + c)
+        for vidx, line in enumerate(line_placements(r_count, runs)):
+            cols_idx2: list[int] = [r * c_count + c for r, v in enumerate(line) if v == 1]
             cols_idx2.append(col_place_cols[c])
             rows_data.append((row_id, cols_idx2))
             mapping.append(("C", c, vidx))
@@ -104,39 +87,66 @@ def build_nonogram_dlx(rows: Sequence[Sequence[int]], cols: Sequence[Sequence[in
     return dlx, mapping
 
 
-def solve_nonogram(rows: Sequence[Sequence[int]], cols: Sequence[Sequence[int]]) -> Generator[List[List[int]], None, None]:
-    R = len(rows)
-    C = len(cols)
-    dlx, _ = build_nonogram_dlx(rows, cols)
-    for sol in dlx.search(heuristic=select_mrv):
-        # reconstruct using the chosen row and column placements
-        # approach: track cell coverage counts; a valid exact cover should imply consistency
-        grid = [[0 for _ in range(C)] for _ in range(R)]
-        for row_id in sol:
-            # each selected row covers either a row-placement or col-placement; both cover cells with 1s
-            # Walk the nodes isn't exposed; re-derive from our encoding for performance simplicity: not done.
-            # Instead, rebuild from column names and row encodings is complex without exposing internals.
-            # For simplicity, recompute coverage by regenerating mapping.
-            pass
-        # Instead of per-solution reconstruction above, recompute from constraints by intersecting row/col choices.
-        # To keep implementation straightforward, we derive the grid from the exact cover set by replaying rows_data again.
-        # Rebuild rows_data deterministically and fill grid for selected row_ids.
-        # Note: This relies on the same enumeration order as build_nonogram_dlx.
-        ridx = 0
-        # Row placements
-        for r, runs in enumerate(rows):
-            for _vidx, line in enumerate(line_placements(C, runs)):
-                if ridx in sol:
-                    for c, val in enumerate(line):
-                        if val == 1:
-                            grid[r][c] = 1
-                ridx += 1
-        # Column placements
-        for c, runs in enumerate(cols):
-            for _vidx, line in enumerate(line_placements(R, runs)):
-                if ridx in sol:
-                    for r, val in enumerate(line):
-                        if val == 1:
-                            grid[r][c] = 1
-                ridx += 1
-        yield grid
+# Backtracking solver consistent with row/col runs (preferred)
+
+
+def solve_nonogram(
+    rows: Sequence[Sequence[int]],
+    cols: Sequence[Sequence[int]],
+    *,
+    heuristic: str | None = None,  # unused, reserved for parity with Sudoku CLI
+    seed: int | None = None,  # unused tie-breaker hook
+    limit_nodes: int | None = None,  # max explored nodes
+    timeout: float | None = None,  # seconds budget
+) -> Generator[list[list[int]], None, None]:
+    r_count = len(rows)
+    c_count = len(cols)
+
+    row_opts: list[list[list[int]]] = [line_placements(c_count, r) for r in rows]
+    col_opts: list[list[list[int]]] = [line_placements(r_count, c) for c in cols]
+
+    if seed is not None:
+        rng = random.Random(seed)  # noqa: S311 (non-crypto PRNG for tie-breaking)
+        for opts in row_opts:
+            rng.shuffle(opts)
+
+    grid: list[list[int]] = [[0 for _ in range(c_count)] for _ in range(r_count)]
+    explored = 0
+    t0 = time.perf_counter() if timeout is not None else 0.0
+
+    def prefix_ok(col: int, upto_row: int) -> bool:
+        prefix = [grid[r][col] for r in range(upto_row + 1)]
+        for cand in col_opts[col]:
+            if cand[: upto_row + 1] == prefix:
+                return True
+        return False
+
+    def col_full_ok(col: int) -> bool:
+        column = [grid[r][col] for r in range(r_count)]
+        return any(cand == column for cand in col_opts[col])
+
+    def dfs(r: int) -> Generator[list[list[int]], None, None]:
+        nonlocal explored
+        if timeout is not None and (time.perf_counter() - t0) >= timeout:
+            return
+        if limit_nodes is not None and explored >= limit_nodes:
+            return
+        if r == r_count:
+            # verify columns
+            if all(col_full_ok(c) for c in range(c_count)):
+                yield [row[:] for row in grid]
+            return
+        for line in row_opts[r]:
+            explored += 1
+            grid[r] = line[:]  # assign
+            # prefix prune
+            ok = True
+            for c in range(c_count):
+                if not prefix_ok(c, r):
+                    ok = False
+                    break
+            if ok:
+                yield from dfs(r + 1)
+        # reset not necessary as we overwrite on next assignment
+
+    yield from dfs(0)
